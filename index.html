@@ -44,7 +44,15 @@ h1{font-size:clamp(28px,5vw,40px)}
 #spin{transform-box:view-box;transform-origin:500px 500px;transition:transform .6s cubic-bezier(.3,1.4,.5,1)}
 #pop{transition:transform .35s cubic-bezier(.3,1.8,.5,1)}
 .done #pop{transform:translate(-12px,-18px)}
-#crack{opacity:0;fill:none;stroke:var(--hole);stroke-width:5;stroke-linejoin:round}.ng #crack{opacity:.75}
+#crack{opacity:0;fill:none;stroke:var(--hole);stroke-width:9;stroke-linejoin:round}.ng #crack{opacity:.85}
+.ng #spin{transition:none}.hit #crack{animation:show .5s step-end}
+.hit{animation:quake .55s .2s linear}
+#shards,#boom{pointer-events:none}
+#boom{opacity:0;font:400 190px "Dela Gothic One","Zen Maru Gothic",sans-serif;text-anchor:middle;fill:#ffe14d;stroke:#8a1b47;stroke-width:34;stroke-linejoin:round;paint-order:stroke;transform-box:view-box;transform-origin:500px 480px}
+.hit #boom{animation:boom 1.5s .2s ease-out}
+@keyframes show{0%{opacity:0}40%{opacity:.85}}
+@keyframes quake{0%,100%{transform:none}10%{transform:translate(-16px,9px) rotate(-1.6deg)}25%{transform:translate(15px,-10px) rotate(1.5deg)}40%{transform:translate(-11px,-6px) rotate(-1deg)}58%{transform:translate(8px,6px) rotate(.7deg)}78%{transform:translate(-4px,2px)}}
+@keyframes boom{0%{opacity:0;transform:rotate(-10deg) scale(.3)}12%{opacity:1;transform:rotate(-10deg) scale(1.15)}22%,75%{opacity:1;transform:rotate(-10deg) scale(1)}100%{opacity:0;transform:rotate(-10deg) scale(1.05)}}
 #dots{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}
 #dots i{flex:1 1 12px;max-width:40px;height:12px;border-radius:6px;border:2px solid var(--line)}
 #dots .o{background:var(--blue);border-color:var(--blue)}#dots .x{background:repeating-linear-gradient(45deg,var(--red) 0 4px,#fff 4px 7px);border-color:var(--red)}#dots .n{background:var(--line)}
@@ -72,7 +80,8 @@ h1{font-size:clamp(28px,5vw,40px)}
 <rect x="14" y="14" width="964" height="938" rx="46" fill="var(--plate)"/>
 <rect x="44" y="42" width="904" height="882" rx="28" fill="none" stroke="#fff" stroke-width="5" opacity=".6"/>
 <path id="crack" d="M14 300L150 350 210 300 330 420 470 400 520 520 690 500 760 610 880 590 978 660M330 420L300 600 360 720 330 952M690 500L720 330 660 220 700 14"/>
-<g id="spin"><g transform="translate(110 100) scale(.77)"><path id="hole" fill="var(--hole)" fill-rule="evenodd"/><g id="pop"><path id="side" transform="translate(9 14)" fill="#074a5e" fill-rule="evenodd"/><path id="top" fill="#35b4d0" stroke="#e9fbff" stroke-width="5" stroke-linejoin="round" fill-rule="evenodd"/></g></g></g>
+<g id="spin"><g transform="translate(110 100) scale(.77)"><path id="hole" fill="var(--hole)" fill-rule="evenodd"/><g id="pop"><path id="side" transform="translate(9 14)" fill="#074a5e" fill-rule="evenodd"/><path id="top" fill="#35b4d0" stroke="#e9fbff" stroke-width="5" stroke-linejoin="round" fill-rule="evenodd"/></g><g id="shards"></g></g></g>
+<text id="boom" x="500" y="545" aria-hidden="true">バリーン！</text>
 </svg>
 <div>
 <div id="dots" aria-hidden="true"></div>
@@ -167,13 +176,25 @@ function ask(){const p=by(S.q[S.res.length]);let o=[];
 function hints(p){const h=[];if(!S.fixed)h.push('<ruby>地方<rt>ちほう</rt></ruby>：'+rb(RG[p.reg][0],RG[p.reg][3]));h.push(`<ruby>大<rt>おお</rt></ruby>きさ：いちばん<ruby>長<rt>なが</rt></ruby>いところで、およそ${Math.round(p.km/5)*5}キロメートル`);h.push(S.set.mode==='4'?'まちがいを2つ<ruby>消<rt>け</rt></ruby>しました':`<ruby>読<rt>よ</rt></ruby>みかたは「${p.kana[0]}」ではじまる${p.kana.length}<ruby>文字<rt>もじ</rt></ruby>`);return h}
 function natmap(el,cls,ring){el.innerHTML='<path class="fr" d="M120 380H250V210"/>'+DATA.nat.map((d,i)=>`<path d="${d}" class="${cls(i+1)}"/>`).join('');
  if(ring){const b=el.querySelectorAll('path')[ring].getBBox(),r=Math.max(b.width,b.height)/2+34;el.insertAdjacentHTML('beforeend',`<circle cx="${b.x+b.width/2}" cy="${b.y+b.height/2}" r="${r}"/>`)}}
+// 県の形を中心点ごとの領域（ボロノイ分割）で割り、破片を飛ばして板の下に落とす
+let fresh=false;
+function shatter(p,move){const h=$('hole'),pt=$('plate').createSVGPoint(),c=[];
+ for(let k=0;k<4000&&c.length<15;k++){pt.x=Math.random()*1000;pt.y=Math.random()*1000;if(h.isPointInFill(pt)&&c.every(q=>Math.hypot(q[0]-pt.x,q[1]-pt.y)>(k<1500?120:40)))c.push([pt.x,pt.y])}
+ const cell=a=>c.reduce((g,b)=>{if(a===b)return g;const nx=b[0]-a[0],ny=b[1]-a[1],m=(b[0]**2+b[1]**2-a[0]**2-a[1]**2)/2,f=q=>q[0]*nx+q[1]*ny-m,o=[];
+  g.forEach((q,i)=>{const w=g[(i+1)%g.length],u=f(q),v=f(w);if(u<=0)o.push(q);if(u*v<0){const s=u/(u-v);o.push([q[0]+(w[0]-q[0])*s,q[1]+(w[1]-q[1])*s])}});return o},[[-60,-60],[1060,-60],[1060,1060],[-60,1060]]);
+ $('shards').innerHTML=c.map((a,i)=>`<clipPath id="k${i}"><polygon points="${cell(a).map(q=>q.map(Math.round)).join(' ')}"/></clipPath><g class="sh" style="transform-box:view-box;transform-origin:${a[0]}px ${a[1]}px"><g transform="translate(9 14)"><path clip-path="url(#k${i})" d="${p.d}" fill="#074a5e" fill-rule="evenodd"/></g><path clip-path="url(#k${i})" d="${p.d}" fill="#35b4d0" stroke="#e9fbff" stroke-width="5" fill-rule="evenodd"/></g>`).join('');
+ const mx=c.reduce((s,q)=>s+q[0],0)/c.length,my=c.reduce((s,q)=>s+q[1],0)/c.length,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ $('shards').querySelectorAll('.sh').forEach((e,i)=>{const[x,y]=c[i],dx=x-mx,dy=y-my,R=()=>Math.random()-.5,rot=R()*320,
+  T=(a,b,d,s)=>`translate(${a}px,${b}px) rotate(${d}deg) scale(${s})`,fx=30+940*(i+.5)/c.length+R()*50-x,end=T(fx,1035+R()*60-y,rot,.42);
+  e.style.transform=end;
+  if(move&&!still)e.animate([{transform:T(-12,-18,0,1),offset:0},{transform:T(dx*.05-12,dy*.05-18,R()*5,1),offset:.13,easing:'cubic-bezier(.1,.8,.4,1)'},{transform:T(dx*.95+R()*160,dy*.8-190+R()*160,rot*.6,.95),offset:.46,easing:'cubic-bezier(.6,0,.9,.6)'},{transform:end,offset:.86,easing:'ease-out'},{transform:T(fx,1005+R()*40-y,rot+8,.42),offset:.92,easing:'ease-in'},{transform:end,offset:1}],{duration:1500+Math.random()*250,fill:'backwards'})})}
 function draw(){$('play').hidden=S.end;$('end').hidden=!S.end;for(const k of['mode','count'])$(k).value=S.set[k];$('rot').checked=S.set.rot;ranges();
  if(S.end)return fin();
  const n=S.res.length-(S.ans?1:0),p=by(S.q[n]),ok=S.ans&&S.res[n],four=S.set.mode==='4';
  for(const i of['hole','side','top'])$(i).setAttribute('d',p.d);
- $('pop').style.visibility=S.ans?'visible':'hidden';
+ $('pop').style.visibility=ok?'visible':'hidden';
  $('spin').style.transform=S.deg&&!S.ans?`rotate(${S.deg}deg) scale(.82)`:'';
- $('plate').setAttribute('class',(S.ans?'done':'')+(S.ans&&!ok?' ng':''));$('plate').setAttribute('aria-label',S.ans?p.n+'の輪郭':'出題中の都道府県の輪郭');
+ $('plate').setAttribute('class',(S.ans?'done':'')+(S.ans&&!ok?' ng':'')+(S.ans&&!ok&&fresh?' hit':''));if(S.ans&&!ok)shatter(p,fresh);else $('shards').innerHTML='';fresh=false;$('plate').setAttribute('aria-label',S.ans?p.n+'の輪郭':'出題中の都道府県の輪郭');
  $('dots').innerHTML=S.q.map((_,i)=>`<i class="${i<S.res.length?(S.res[i]?'o':'x'):i===n?'n':''}"></i>`).join('');
  $('no').innerHTML=`${n+1}<ruby>問目<rt>もんめ</rt></ruby>／<ruby>全部<rt>ぜんぶ</rt></ruby>で${S.q.length}<ruby>問<rt>もん</rt></ruby>`;$('sc').innerHTML=`せいかい ${S.res.filter(Boolean).length}`;
  $('opts').hidden=!four;$('form').hidden=four||S.ans;$('hint').hidden=$('skip').hidden=$('hints').hidden=S.ans;
@@ -184,8 +205,8 @@ function draw(){$('play').hidden=S.end;$('end').hidden=!S.end;for(const k of['mo
   $('kana').innerHTML=({1:'<ruby>道庁<rt>どうちょう</rt></ruby>',13:'<ruby>都庁<rt>とちょう</rt></ruby>',26:'<ruby>府庁<rt>ふちょう</rt></ruby>',27:'<ruby>府庁<rt>ふちょう</rt></ruby>'}[p.id]||'<ruby>県庁<rt>けんちょう</rt></ruby>')+'のあるところ'+'：'+p.cap;$('cue').innerHTML=p.cue;
   natmap($('mini'),i=>i===p.id?'hit':'',p.id);$('next').innerHTML=S.res.length===S.q.length?'けっかを<ruby>見<rt>み</rt></ruby>る':'つぎの<ruby>問題<rt>もんだい</rt></ruby>'}
 }
-function answer(i,txt){if(S.ans||S.end)return;const p=by(S.q[S.res.length]),ok=i===p.id;S.pick=txt||i;S.ans=true;S.res.push(ok?1:0);rec[p.id]=ok?1:0;save();draw();$('next').focus({preventScroll:true});
- if(innerWidth<=620)$('next').scrollIntoView({block:'nearest'})}
+function answer(i,txt){if(S.ans||S.end)return;const p=by(S.q[S.res.length]),ok=i===p.id;S.pick=txt||i;S.ans=true;S.res.push(ok?1:0);rec[p.id]=ok?1:0;save();fresh=!ok;draw();$('next').focus({preventScroll:true});
+ if(innerWidth<=620){const n=S.res.length,go=()=>{if(S.ans&&S.res.length===n)$('next').scrollIntoView({block:'nearest',behavior:'smooth'})};if(ok)go();else{$('plate').scrollIntoView({block:'nearest'});setTimeout(go,1700)}}}
 function next(){if(!S.ans)return;if(S.res.length===S.q.length){S.end=true;S.ans=false;draw();$('again').focus({preventScroll:true});scrollTo(0,0)}else{ask();if(S.set.mode==='t')$('ans').focus({preventScroll:true});if(innerWidth<=620)scrollTo(0,$('play').offsetTop-8)}}
 function fin(){const g=S.res.filter(Boolean).length,bad=S.q.filter((_,i)=>!S.res[i]),t=Object.values(rec).filter(Boolean).length;
  $('score').innerHTML=`${g}<small>／${S.q.length}<ruby>問<rt>もん</rt></ruby></small>`;$('total').innerHTML=t===47?'47<ruby>都道府県<rt>とどうふけん</rt></ruby>、ぜんぶせいかいしたよ！':`これまでに47<ruby>都道府県<rt>とどうふけん</rt></ruby>のうち${t}こせいかい`;
